@@ -133,8 +133,32 @@ function check(name, ok, detail) {
   check('소리 아닌 파일 → 이유 안내, 저장 안 함', badMsg.includes('형식') && !(await page.evaluate(() => window.FairyCore.clipKeys.has('a:wash'))), badMsg);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '6-upload.png') });
 
+  // 5-3. 요정 꾸미기: 그림자가 드리운 종이 사진 같은 그림 → 스티커, 요정 이름
+  const gp = await browser.newPage({ viewport: { width: 300, height: 360 } });
+  await gp.setContent('<body style="margin:0;width:300px;height:360px;background:linear-gradient(90deg,#efe9df 0 55%,#c4c8d2 70%)"><div style="position:absolute;left:90px;top:80px;width:120px;height:200px;border-radius:40px;background:#3b82c4"></div><div style="position:absolute;left:120px;top:30px;width:60px;height:60px;border-radius:50%;background:#e8b48e"></div></body>');
+  const drawing = await gp.screenshot();
+  await gp.close();
+  await page.locator('#g-fairy').scrollIntoViewIfNeeded();
+  await page.fill('#fairy-name', '보석이');
+  const [fcImg] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.click('#fairy-pick')]);
+  await fcImg.setFiles({ name: '요정 그림.png', mimeType: 'image/png', buffer: drawing });
+  await page.waitForFunction(() => /넣었어요/.test(document.getElementById('fairy-msg').textContent), null, { timeout: 10000 }).catch(() => {});
+  check('요정 그림 넣기', (await page.locator('#fairy-msg').innerText()).includes('넣었어요') && await page.locator('#fairy-preview img').isVisible());
+  const px = await page.evaluate(async () => {
+    const im = new Image(); im.src = window.FairyCore.fairyImgs.a; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const at = (a, b) => Array.from(x.getImageData(a, b, 1, 1).data);
+    return { w: c.width, h: c.height, corner: at(0, 0)[3], cornerBR: at(c.width - 1, c.height - 1)[3], center: at(c.width >> 1, Math.round(c.height * 0.6)) };
+  });
+  check('종이·그림자는 투명, 그림은 남음', px.corner === 0 && px.cornerBR === 0 && px.center[3] === 255 && px.center[2] > px.center[0] && px.w < 260 && px.h < 330, JSON.stringify(px));
+
   await page.click('#sheet-close');
   check('설정 닫힘', await page.locator('#sheet').isHidden());
+  await page.locator('#fairy-img').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  check('그림 요정으로 바뀜(왼쪽 아이)', await page.locator('#fairy-img').isVisible() && await page.locator('#fairy').isHidden());
+  const hello = await page.locator('#bubble').innerText();
+  check('인사말에 요정 이름', hello.startsWith('보석이 요정') && hello.includes('나는 보석이 요정이야'), hello.replace(/\n/g, ' / '));
 
   // 6. 칭찬: 이름 부르기, 별, 녹음 우선
   check('이름 안내 사라짐', await page.locator('#name-hint').isHidden());
@@ -162,6 +186,7 @@ function check(name, ok, detail) {
   check('7살 타일에 화장실 없음', !labels.includes('화장실 가기'));
   check('7살 타일에 말 예쁘게·영상 약속·안전', ['말 예쁘게 잘하기', '영상 약속 지키기', '안전 지키기'].every(x => labels.includes(x)));
   check('7살 타일 21개', labels.length === 21);
+  check('오른쪽 아이는 기본 요정·반짝이', await page.locator('#fairy').isVisible() && await page.locator('#fairy-img').isHidden() && (await page.locator('#bubble').innerText()).startsWith('반짝이 요정'));
   await page.click('.tile[data-sit="homework"]');
   const b3 = await page.locator('#bubble').innerText();
   check('7살 칭찬에 "하늘아"', b3.includes('하늘아'), b3.replace(/\n/g, ' / '));
@@ -203,6 +228,20 @@ function check(name, ok, detail) {
   await page.reload(); await page.waitForFunction(() => window.FairyCore); await page.waitForTimeout(200);
   await page.click('#kid-a');
   check('새로고침 후 숨김 유지', (await page.locator('.tile[data-sit="art"]').count()) === 0);
+  await page.waitForFunction(() => !!window.FairyCore.fairyImgs.a, null, { timeout: 5000 }).catch(() => {});
+  await page.locator('#fairy-img').waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  const afterReload = { img: await page.locator('#fairy-img').isVisible(), loaded: await page.evaluate(() => !!window.FairyCore.fairyImgs.a), bubble: (await page.locator('#bubble').innerText()).replace(/\n/g, ' / ') };
+  check('새로고침 후 그림 요정·이름 유지', afterReload.img && afterReload.bubble.includes('보석이'), JSON.stringify(afterReload));
+  await page.click('.tile[data-sit="talk"]');
+  check('그림 요정 말풍선', (await page.locator('#bubble').innerText()).startsWith('🎙️ 보석이 요정') || (await page.locator('#bubble').innerText()).startsWith('보석이 요정'));
+  const g3 = await page.locator('#gear').boundingBox();
+  await page.mouse.move(g3.x + g3.width / 2, g3.y + g3.height / 2);
+  await page.mouse.down(); await page.waitForTimeout(950); await page.mouse.up();
+  await page.waitForTimeout(550);
+  await page.locator('#g-fairy').scrollIntoViewIfNeeded();
+  await page.click('#fairy-reset'); await page.click('#fairy-reset');
+  await page.click('#sheet-close');
+  check('기본 요정으로 되돌리기', await page.locator('#fairy').isVisible() && await page.locator('#fairy-img').isHidden());
 
   // 10. 가로 스크롤 없음 + 어두운 화면
   const ow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

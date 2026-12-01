@@ -26,6 +26,7 @@
   --mouth-in:#9B3A44;
   --danger:#C23E33;
   --scrim:rgba(14,29,40,.55);
+  --img-shadow:rgba(31,59,69,.18);
   --font-display:"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
   --font-body:"Gowun Dodum","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
 }
@@ -80,6 +81,14 @@ button{cursor:pointer}
 .stage canvas{position:absolute;inset:-10px;width:calc(100% + 20px);height:calc(100% + 20px);pointer-events:none;z-index:2}
 .fairy-btn{padding:0;border:0;background:none;border-radius:24px;touch-action:manipulation}
 .fairy{display:block;width:100%;height:auto;overflow:visible;animation:float 3.2s ease-in-out infinite}
+.fairy-img{display:block;width:100%;height:auto;max-height:clamp(150px,46vw,270px);object-fit:contain;animation:float 3.2s ease-in-out infinite;filter:drop-shadow(0 4px 6px var(--img-shadow))}
+.fairy-img.cheer{animation:hop .8s ease-in-out}
+.fairy-img.talking{animation:bob .45s ease-in-out infinite}
+.fairy-btn.custom{background:radial-gradient(circle at 50% 50%,var(--gold-soft) 0%,transparent 68%)}
+.fairy-edit{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start}
+.fairy-preview{width:96px;height:112px;border-radius:16px;background:var(--surface-2);display:grid;place-items:center;overflow:hidden}
+.fairy-preview img,.fairy-preview svg{width:84px;height:100px;object-fit:contain}
+.fairy-edit-main{display:flex;flex-direction:column;gap:6px;min-width:0}
 .f-glow stop{stop-color:var(--gold)}
 .f-wing{fill:var(--wing);fill-opacity:.62;stroke:var(--wing-edge);stroke-width:3}
 .f-wings-l{transform-origin:104px 128px;animation:flap-l 1.4s ease-in-out infinite}
@@ -203,13 +212,19 @@ input[type="range"]{width:100%;accent-color:var(--gold)}
 @keyframes glow{0%{transform:scale(1);opacity:1}40%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
 @keyframes talk{0%,49%{opacity:0}50%,100%{opacity:1}}
 @keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+@keyframes hop{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-12px) rotate(-5deg)}60%{transform:translateY(-4px) rotate(4deg)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 
+@media (max-width:360px){
+  .kid-face{display:none}
+  .kid{padding:8px 12px}
+}
 @media (min-width:560px){
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
   .stage{min-height:200px}
 }
 @media (prefers-reduced-motion: reduce){
-  .fairy,.f-wings-l,.f-wings-r,.f-eye,.f-twinkle,.party-card svg{animation:none!important}
+  .fairy,.fairy-img,.f-wings-l,.f-wings-r,.f-eye,.f-twinkle,.party-card svg{animation:none!important}
   .cheer .f-arm,.cheer .f-glow-c,.slots li.pop svg,.party-card{animation:none!important}
 }
 </style>
@@ -281,6 +296,7 @@ input[type="range"]{width:100%;accent-color:var(--gold)}
         <path class="f-twinkle" d="M190 120l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
         <path class="f-twinkle" d="M40 170l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
       </svg>
+      <img class="fairy-img" id="fairy-img" alt="" hidden>
     </button>
     <p class="bubble" id="bubble" aria-live="polite"></p>
   </section>
@@ -330,6 +346,26 @@ input[type="range"]{width:100%;accent-color:var(--gold)}
       </div>
       <div class="chips" id="chips"></div>
       <p class="note" id="chips-count"></p>
+    </section>
+
+    <section class="group" aria-labelledby="g-fairy">
+      <h3 id="g-fairy">요정 꾸미기</h3>
+      <p class="note">아이가 그린 요정 그림을 넣으면 그 아이 화면의 요정이 그림으로 바뀌어요. 그림은 이 기기 안에만 저장돼요.</p>
+      <div class="seg" role="radiogroup" aria-label="요정을 꾸밀 아이">
+        <button role="radio" data-reckid="a" aria-checked="true"></button>
+        <button role="radio" data-reckid="b" aria-checked="false"></button>
+      </div>
+      <div class="fairy-edit">
+        <div class="fairy-preview" id="fairy-preview" aria-hidden="true"></div>
+        <div class="fairy-edit-main">
+          <label class="note" for="fairy-name">요정 이름</label>
+          <input class="field" id="fairy-name" type="text" maxlength="8" placeholder="반짝이" autocomplete="off">
+          <div class="row"><button class="btn btn-primary" id="fairy-pick">그림 넣기</button><button class="btn" id="fairy-reset">기본 요정으로</button></div>
+          <p class="rec-msg" id="fairy-msg" hidden></p>
+        </div>
+      </div>
+      <p class="note">종이에 그린 그림을 사진으로 찍어 넣으면 종이와 그림자를 지우고 스티커처럼 만들어요. 그림 옆에 글씨가 있으면 사진을 그림 부분만 잘라서 넣어 주세요.</p>
+      <input class="vh" id="fairy-file" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
     </section>
 
     <section class="group" aria-labelledby="g-voice">
@@ -453,7 +489,7 @@ const LINES = {
     sleep: ['{아}, 잘 시간이라고 쏙 누웠네! 꿈나라 요정이 기다려!', '{아}! 이불 덮고 코~ 정말 잘했어. 잘 자!', '오늘도 멋진 하루였어, {아}. 반짝반짝 좋은 꿈 꿔!'],
     general: ['{아}! 요정이 왔어! {이} 오늘도 반짝반짝 빛나!', '{아}, 사랑해! 요정이 꼭 안아 줄게!', '우와~ {아}! 웃는 얼굴이 햇님 같아!'],
     party: ['{아}! 별 열 개 다 모았다! 요정 왕관을 선물할게! 축하해!'],
-    hello: ['{아}, 안녕! 나는 반짝이 요정이야. 무엇을 잘했는지 눌러 줘!']
+    hello: ['{아}, 안녕! 나는 {요정} 요정이야. 무엇을 잘했는지 눌러 줘!']
   },
   big: {
     teeth: ['{아}, 누가 말하지 않았는데도 스스로 양치했구나. 스스로 챙기는 모습이 정말 멋져.', '{아}, 안쪽 어금니까지 꼼꼼하게 닦았네. 그 꼼꼼함이 반짝반짝 빛나!', '{아}, 귀찮았을 텐데 끝까지 양치했구나. 그 꾸준함이 이를 튼튼하게 지켜 줄 거야.'],
@@ -479,7 +515,7 @@ const LINES = {
     sleep: ['{아}, 약속한 시간에 잠자리에 들었구나. 약속을 지키는 모습이 멋져.', '{아}, 오늘 하루도 정말 열심히 보냈어. 푹 자고 내일 또 만나!', '{아}, 스스로 씻고 누웠네. 꿈나라 요정한테 자랑할게!'],
     general: ['{아}, 오늘 열심히 지낸 거 요정이 다 봤어. 정말 자랑스러워.', '{아}, 너는 생각보다 훨씬 많은 걸 해낼 수 있어. 요정이 응원할게!', '{아}, 네가 있어서 오늘 하루가 더 반짝였어. 고마워!'],
     party: ['{아}, 별 열 개를 다 모았어! 하나하나 노력한 덕분이야. 요정 왕관을 받아 줘!'],
-    hello: ['{아}, 안녕! 나는 반짝이 요정이야. 오늘 해낸 일을 골라 줘!']
+    hello: ['{아}, 안녕! 나는 {요정} 요정이야. 오늘 해낸 일을 골라 줘!']
   }
 };
 
@@ -503,6 +539,7 @@ const DEFAULTS = {
   kids: [{ id: 'a', name: '', age: 3 }, { id: 'b', name: '', age: 7 }],
   current: 'a', voiceURI: '', pitch: 1.6, rate: 1, semis: 5, preferClip: true,
   hidden: { a: [], b: [] },
+  fairyName: { a: '', b: '' },
   stars: { a: 0, b: 0 }, crowns: { a: 0, b: 0 }
 };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -523,6 +560,7 @@ function load() {
     if (typeof d.preferClip === 'boolean') s.preferClip = d.preferClip;
     const known = new Set(SITS.map(x => x.id));
     ['a', 'b'].forEach(id => { if (d.hidden && Array.isArray(d.hidden[id])) s.hidden[id] = d.hidden[id].filter(x => known.has(x)); });
+    ['a', 'b'].forEach(id => { if (d.fairyName && typeof d.fairyName[id] === 'string') s.fairyName[id] = d.fairyName[id].slice(0, 8); });
     ['a', 'b'].forEach(id => {
       if (d.stars && isFinite(d.stars[id])) s.stars[id] = clampInt(d.stars[id], 0, 10, 0);
       if (d.crowns && isFinite(d.crowns[id])) s.crowns[id] = clampInt(d.crowns[id], 0, 9999, 0);
@@ -592,7 +630,7 @@ const $ = id => document.getElementById(id);
 const el = {
   kidBtns: Array.from(document.querySelectorAll('.kid')),
   gear: $('gear'), hint: $('name-hint'), hintBtn: $('name-hint-btn'),
-  stage: $('stage'), canvas: $('sparkles'), fairyBtn: $('fairy-btn'), fairy: $('fairy'), bubble: $('bubble'),
+  stage: $('stage'), canvas: $('sparkles'), fairyBtn: $('fairy-btn'), fairy: $('fairy'), fairyImg: $('fairy-img'), bubble: $('bubble'),
   stickTitle: $('stick-title'), crownCount: $('crown-count'), slots: $('slots'), tiles: $('tiles'),
   sheet: $('sheet'), voiceSel: $('voice-sel'), voiceWarn: $('voice-warn'),
   pitch: $('pitch'), pitchOut: $('pitch-out'), rate: $('rate'), rateOut: $('rate-out'),
@@ -666,11 +704,25 @@ function setBubble(text, who) {
   if (who) { const w = document.createElement('span'); w.className = 'who'; w.textContent = who; el.bubble.appendChild(w); }
   el.bubble.appendChild(document.createTextNode(text));
 }
+function fairyNameOf(kid) { return (S.fairyName[kid.id] || '').trim() || '반짝이'; }
+function fairyLabel(kid) { return fairyNameOf(kid) + ' 요정'; }
 function renderHello() {
   const kid = currentKid();
-  setBubble(fill(LINES[styleOf(kid)].hello[0], kid.name), '반짝이 요정');
+  setBubble(fill(LINES[styleOf(kid)].hello[0], kid.name).split('{요정}').join(fairyNameOf(kid)), fairyLabel(kid));
 }
-function renderAll() { renderKids(); renderTiles(); renderStickers(-1); renderHello(); }
+// 아이가 그린 요정 그림(이 기기에만 저장)
+const fairyImgs = { a: null, b: null };
+function renderFairy() {
+  const kid = currentKid(), url = fairyImgs[kid.id];
+  el.fairy.toggleAttribute('hidden', !!url);
+  el.fairyImg.hidden = !url;
+  if (url && el.fairyImg.getAttribute('src') !== url) el.fairyImg.src = url;
+  el.fairyBtn.classList.toggle('custom', !!url);
+  el.fairyBtn.setAttribute('aria-label', fairyLabel(kid) + ' 누르기: 아무 때나 칭찬');
+  el.stage.setAttribute('aria-label', fairyLabel(kid));
+}
+function fairyNode() { return el.fairyImg.hidden ? el.fairy : el.fairyImg; }
+function renderAll() { renderKids(); renderFairy(); renderTiles(); renderStickers(-1); renderHello(); }
 
 /* ───────── 소리: 기기 음성(A) ───────── */
 let actx = null;
@@ -710,7 +762,7 @@ function warnVoiceOnce(msg) {
 }
 
 let turn = 0;           // 새 칭찬이 시작되면 이전 콜백은 무시
-function setTalking(on) { el.fairy.classList.toggle('talking', on); }
+function setTalking(on) { const cur = fairyNode(); [el.fairy, el.fairyImg].forEach(n => n.classList.toggle('talking', on && n === cur)); }
 
 function speak(text, style, myTurn, onEnd) {
   const synth = window.speechSynthesis;
@@ -913,10 +965,11 @@ const parts = [];
 let raf = 0;
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#E3982B'; }
 function burst() {
-  const cv = el.canvas, r = cv.getBoundingClientRect(), fr = el.fairy.getBoundingClientRect();
+  const node = fairyNode(), custom = node === el.fairyImg;
+  const cv = el.canvas, r = cv.getBoundingClientRect(), fr = node.getBoundingClientRect();
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-  const x0 = (fr.left - r.left) + fr.width * (170 / 220), y0 = (fr.top - r.top) + fr.height * (66 / 220);
+  const x0 = (fr.left - r.left) + fr.width * (custom ? 0.5 : 170 / 220), y0 = (fr.top - r.top) + fr.height * (custom ? 0.12 : 66 / 220);
   const colors = [cssVar('--gold'), cssVar('--coral'), cssVar('--sky')];
   const count = reduceMotion ? 0 : 34;
   for (let i = 0; i < count; i++) {
@@ -950,7 +1003,10 @@ function drawStar(ctx, x, y, s, rot) {
   ctx.closePath(); ctx.fill();
 }
 function cheer() {
-  el.fairy.classList.remove('cheer'); void el.fairy.getBoundingClientRect(); el.fairy.classList.add('cheer');
+  const n = fairyNode();
+  [el.fairy, el.fairyImg].forEach(x => x.classList.remove('cheer'));
+  void n.getBoundingClientRect(); n.classList.add('cheer');
+  n.addEventListener('animationend', () => n.classList.remove('cheer'), { once: true });
   burst();
 }
 
@@ -986,7 +1042,7 @@ function afterPraise(kid, myTurn) {
   const style = styleOf(kid), text = fill(LINES[style].party[0], kid.name);
   el.partyText.textContent = possessive(kid) + ' 왕관이 ' + S.crowns[kid.id] + '개가 되었어요.';
   el.party.hidden = false;
-  setBubble(text, '반짝이 요정');
+  setBubble(text, fairyLabel(kid));
   chime(0, 0.18); cheer();
   const t = ++turn;
   speak(text, style, t, null);
@@ -1010,7 +1066,7 @@ async function praise(sit) {
   if (useClip) {
     stopSpeech();
     chime(0, 0.14);
-    setBubble('가족이 녹음한 칭찬을 요정 목소리로 전해 줄게!', '🎙️ 반짝이 요정의 마법 녹음');
+    setBubble('가족이 녹음한 칭찬을 요정 목소리로 전해 줄게!', '🎙️ ' + fairyLabel(kid) + '의 마법 녹음');
     const ok = await playClip(slot, myTurn, true);
     if (myTurn !== turn) return;
     if (ok) { afterPraise(kid, myTurn); return; }
@@ -1019,7 +1075,7 @@ async function praise(sit) {
     chime(0, 0.1);
   }
   const text = fill(pickLine(style, sit, slot), kid.name);
-  setBubble(text, '반짝이 요정');
+  setBubble(text, fairyLabel(kid));
   speak(text, style, myTurn, () => afterPraise(kid, myTurn));
 }
 
@@ -1096,6 +1152,7 @@ function fillSettings() {
   fillVoices();
   renderRecKids();
   renderChips();
+  renderFairyEdit();
   renderRecList();
   renderStarResets();
 }
@@ -1146,7 +1203,7 @@ function renderRecKids() {
 }
 el.recKids.forEach(b => b.addEventListener('click', () => {
   if (recState) stopRecording();
-  recKid = b.dataset.reckid; renderRecKids(); renderChips(); renderRecList();
+  recKid = b.dataset.reckid; renderRecKids(); renderChips(); renderFairyEdit(); renderRecList();
 }));
 
 function renderChips() {
@@ -1379,6 +1436,216 @@ function renderStarResets() {
   });
 }
 
+/* ───────── 요정 꾸미기 ───────── */
+const memImgs = new Map();
+let fairyKid = 'a';
+function setFairyImg(kidId, blob) {
+  if (fairyImgs[kidId]) URL.revokeObjectURL(fairyImgs[kidId]);
+  fairyImgs[kidId] = blob ? URL.createObjectURL(blob) : null;
+  renderFairy();
+}
+async function imgPut(kidId, rec) {
+  try { await idb.put('img:' + kidId, rec); memImgs.delete(kidId); }
+  catch (e) { memImgs.set(kidId, rec); toast('이 브라우저는 그림을 저장할 수 없어서, 앱을 닫으면 기본 요정으로 돌아가요.'); }
+}
+async function imgDel(kidId) { memImgs.delete(kidId); try { await idb.del('img:' + kidId); } catch (e) { /* 무시 */ } }
+function setFairyMsg(text, warn) {
+  const p = $('fairy-msg');
+  p.hidden = !text; p.textContent = text || ''; p.classList.toggle('is-warn', !!warn);
+}
+function renderFairyEdit() {
+  const kid = kidById(recKid), url = fairyImgs[kid.id], pv = $('fairy-preview');
+  $('fairy-name').value = S.fairyName[kid.id] || '';
+  pv.innerHTML = '';
+  if (url) { const im = document.createElement('img'); im.src = url; im.alt = ''; pv.appendChild(im); }
+  else { const c = el.fairy.cloneNode(true); c.removeAttribute('id'); c.removeAttribute('hidden'); c.classList.remove('talking', 'cheer'); pv.appendChild(c); }
+  const rb = $('fairy-reset');
+  rb.disabled = !url; rb.dataset.armed = ''; rb.textContent = '기본 요정으로'; rb.classList.remove('btn-danger');
+}
+$('fairy-name').addEventListener('input', e => { S.fairyName[kidById(recKid).id] = e.target.value.slice(0, 8); save(); });
+$('fairy-pick').addEventListener('click', () => { fairyKid = recKid; setFairyMsg(''); $('fairy-file').click(); });
+$('fairy-file').addEventListener('change', async () => {
+  const input = $('fairy-file'), f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  const kidId = fairyKid;
+  setFairyMsg('그림을 스티커로 만드는 중이에요…');
+  try {
+    const blob = await makeSticker(f);
+    await imgPut(kidId, { data: await new Response(blob).arrayBuffer(), type: 'image/png', at: Date.now() });
+    setFairyImg(kidId, blob);
+    setFairyMsg('그림을 넣었어요. ' + displayName(kidById(kidId)) + ' 화면의 요정이 바뀌었어요.');
+  } catch (e) {
+    setFairyMsg(e && e.message === 'empty' ? '사진에서 그림을 찾지 못했어요. 그림이 잘 보이게 다시 찍어 주세요.' : '그림을 읽지 못했어요. 사진 파일(jpg·png)로 다시 넣어 주세요.', true);
+  }
+  if (recKid === kidId) { const keep = $('fairy-msg').textContent, warn = $('fairy-msg').classList.contains('is-warn'); renderFairyEdit(); setFairyMsg(keep, warn); }
+});
+$('fairy-reset').addEventListener('click', async () => {
+  const b = $('fairy-reset'), kidId = kidById(recKid).id;
+  if (b.dataset.armed !== '1') {
+    b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 바뀌어요'; b.classList.add('btn-danger');
+    setTimeout(() => { if (b.dataset.armed === '1') renderFairyEdit(); }, 3000);
+    return;
+  }
+  await imgDel(kidId);
+  setFairyImg(kidId, null);
+  renderFairyEdit();
+  setFairyMsg('기본 요정으로 돌렸어요.');
+});
+
+function loadImageFile(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => res({ im, url });
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+    im.src = url;
+  });
+}
+// 사진 → 스티커 PNG(배경이 이미 투명하면 그대로 쓰고 그림 부분만 자름)
+async function makeSticker(file) {
+  const { im, url } = await loadImageFile(file);
+  try {
+    const sc = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(im, 0, 0, w, h);
+    const id = ctx.getImageData(0, 0, w, h), dd = id.data;
+    let hasAlpha = false;
+    for (let i = 3; i < dd.length; i += 20) if (dd[i] < 240) { hasAlpha = true; break; }
+    if (!hasAlpha) { paperToSticker(id); ctx.putImageData(id, 0, 0); }
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (dd[(y * w + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) throw new Error('empty');
+    x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(w - 1, x1 + 4); y1 = Math.min(h - 1, y1 + 4);
+    const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+    out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    const blob = await new Promise(r => out.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('image');
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+// 종이에 그린 그림 사진(ImageData) → 배경을 지운 스티커. 그림자·조명 차이도 처리.
+function paperToSticker(img) {
+  const d = img.data, w = img.width, h = img.height, n = w * h;
+  // 1) 작은 격자에 '종이처럼 보이는 칸'의 색을 모음(채도 낮고 너무 어둡지 않은 픽셀)
+  const f = Math.max(1, Math.round(Math.max(w, h) / 300));
+  const gw = Math.ceil(w / f), gh = Math.ceil(h / f), gn = gw * gh;
+  const sR = new Float64Array(gn), sG = new Float64Array(gn), sB = new Float64Array(gn), sM = new Float64Array(gn);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx > 90 && (mx - mn) / mx < 0.16) {
+      const gi = ((y / f) | 0) * gw + ((x / f) | 0);
+      sR[gi] += r; sG[gi] += g; sB[gi] += b; sM[gi] += 1;
+    }
+  }
+  // 2) 주변 종이 색 평균(가까운 곳부터, 종이가 충분히 보이는 범위까지 넓혀 감)
+  const W1 = gw + 1;
+  function integral(src) {
+    const I = new Float64Array(W1 * (gh + 1));
+    for (let y = 0; y < gh; y++) { let row = 0; for (let x = 0; x < gw; x++) { row += src[y * gw + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; } }
+    return I;
+  }
+  const IR = integral(sR), IG = integral(sG), IB = integral(sB), IM = integral(sM);
+  const box = (I, x0, y0, x1, y1) => I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+  const L = Math.max(gw, gh), radii = [Math.max(2, Math.round(L / 40)), Math.round(L / 14), Math.round(L / 5), L];
+  const bR = new Float32Array(gn), bG = new Float32Array(gn), bB = new Float32Array(gn);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    let m = 0, x0, y0, x1, y1;
+    for (const rad of radii) {
+      x0 = Math.max(0, x - rad); y0 = Math.max(0, y - rad); x1 = Math.min(gw, x + rad + 1); y1 = Math.min(gh, y + rad + 1);
+      m = box(IM, x0, y0, x1, y1);
+      if (m > (x1 - x0) * (y1 - y0) * f * f * 0.25) break;
+    }
+    const gi = y * gw + x;
+    if (m > 0) { bR[gi] = box(IR, x0, y0, x1, y1) / m; bG[gi] = box(IG, x0, y0, x1, y1) / m; bB[gi] = box(IB, x0, y0, x1, y1) / m; }
+    else { bR[gi] = bG[gi] = bB[gi] = 255; }
+  }
+  // 3) 픽셀마다 종이 색으로 나눠 종이를 흰색으로, 그림 진하기(ink) 계산
+  const out = new Uint8ClampedArray(n * 4), ink = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const gy = Math.min(gh - 1, Math.max(0, y / f - 0.5)), y0 = gy | 0, y1 = Math.min(gh - 1, y0 + 1), ty = gy - y0;
+    for (let x = 0; x < w; x++) {
+      const gx = Math.min(gw - 1, Math.max(0, x / f - 0.5)), x0 = gx | 0, x1 = Math.min(gw - 1, x0 + 1), tx = gx - x0;
+      const a = y0 * gw + x0, b = y0 * gw + x1, c = y1 * gw + x0, e = y1 * gw + x1;
+      const lerp = arr => (arr[a] * (1 - tx) + arr[b] * tx) * (1 - ty) + (arr[c] * (1 - tx) + arr[e] * tx) * ty;
+      const i = y * w + x, p = i * 4;
+      const nr = Math.min(1, d[p] / Math.max(1, lerp(bR))), ng = Math.min(1, d[p + 1] / Math.max(1, lerp(bG))), nb = Math.min(1, d[p + 2] / Math.max(1, lerp(bB)));
+      ink[i] = 1 - Math.min(nr, ng, nb);
+      out[p] = (1 - (1 - nr) * 1.3) * 255; out[p + 1] = (1 - (1 - ng) * 1.3) * 255; out[p + 2] = (1 - (1 - nb) * 1.3) * 255;   // 연한 크레파스 색을 조금 진하게
+    }
+  }
+  // 4) 그림 영역: 진한 곳 → 작은 티끌 제거 → 테두리만큼 넓히기 → 안쪽 구멍 채우기
+  let mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++) mask[i] = ink[i] > 0.09 ? 1 : 0;
+  mask = dropSpecks(mask, w, h, Math.max(30, Math.round(n * 0.0004)));
+  const s = Math.max(3, Math.round(Math.max(w, h) / 110));
+  mask = dilate(mask, w, h, s);
+  fillHoles(mask, w, h);
+  // 5) 가장자리를 살짝 부드럽게
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, cnt = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const yy = y + dy, xx = x + dx;
+      if (yy >= 0 && yy < h && xx >= 0 && xx < w) { sum += mask[yy * w + xx]; cnt++; }
+    }
+    out[(y * w + x) * 4 + 3] = Math.round(sum / cnt * 255);
+  }
+  d.set(out);
+}
+function dropSpecks(mask, w, h, minArea) {
+  const lab = new Int32Array(w * h), keep = new Uint8Array(w * h), q = new Int32Array(w * h);
+  let id = 0;
+  for (let s = 0; s < w * h; s++) {
+    if (!mask[s] || lab[s]) continue;
+    id++; let head = 0, tail = 0; q[tail++] = s; lab[s] = id;
+    while (head < tail) {
+      const i = q[head++], x = i % w, y = (i / w) | 0;
+      if (x > 0 && mask[i - 1] && !lab[i - 1]) { lab[i - 1] = id; q[tail++] = i - 1; }
+      if (x < w - 1 && mask[i + 1] && !lab[i + 1]) { lab[i + 1] = id; q[tail++] = i + 1; }
+      if (y > 0 && mask[i - w] && !lab[i - w]) { lab[i - w] = id; q[tail++] = i - w; }
+      if (y < h - 1 && mask[i + w] && !lab[i + w]) { lab[i + w] = id; q[tail++] = i + w; }
+    }
+    if (tail >= minArea) for (let k = 0; k < tail; k++) keep[q[k]] = 1;
+  }
+  return keep;
+}
+function dilate(mask, w, h, r) {
+  const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {   // 가로
+    let cnt = 0;
+    for (let x = 0; x < Math.min(w, r); x++) cnt += mask[y * w + x];
+    for (let x = 0; x < w; x++) {
+      if (x + r < w) cnt += mask[y * w + x + r];
+      if (x - r - 1 >= 0) cnt -= mask[y * w + x - r - 1];
+      tmp[y * w + x] = cnt > 0 ? 1 : 0;
+    }
+  }
+  for (let x = 0; x < w; x++) {   // 세로
+    let cnt = 0;
+    for (let y = 0; y < Math.min(h, r); y++) cnt += tmp[y * w + x];
+    for (let y = 0; y < h; y++) {
+      if (y + r < h) cnt += tmp[(y + r) * w + x];
+      if (y - r - 1 >= 0) cnt -= tmp[(y - r - 1) * w + x];
+      out[y * w + x] = cnt > 0 ? 1 : 0;
+    }
+  }
+  return out;
+}
+function fillHoles(mask, w, h) {
+  const seen = new Uint8Array(w * h), q = new Int32Array(w * h);
+  let head = 0, tail = 0;
+  const push = i => { if (!mask[i] && !seen[i]) { seen[i] = 1; q[tail++] = i; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (head < tail) {
+    const i = q[head++], x = i % w, y = (i / w) | 0;
+    if (x > 0) push(i - 1); if (x < w - 1) push(i + 1); if (y > 0) push(i - w); if (y < h - 1) push(i + w);
+  }
+  for (let i = 0; i < w * h; i++) if (!mask[i] && !seen[i]) mask[i] = 1;
+}
+
 /* ───────── 알림 ───────── */
 let toastTimer = 0;
 function toast(msg) {
@@ -1435,13 +1702,22 @@ else if (/android/i.test(navigator.userAgent)) {
     else showInstall('브라우저 메뉴에서 “홈 화면에 추가”를 누르면 앱으로 설치돼요.', false);
   }, 3500);
 }
-idb.keys().then(keys => { (keys || []).forEach(k => clipKeys.add(String(k))); renderTiles(); }).catch(() => {});
+idb.keys().then(keys => {
+  (keys || []).forEach(k => {
+    k = String(k);
+    if (k.indexOf('img:') === 0) {
+      const kidId = k.slice(4);
+      idb.get(k).then(rec => { if (rec && rec.data) setFairyImg(kidId, new Blob([rec.data], { type: rec.type || 'image/png' })); }).catch(() => {});
+    } else clipKeys.add(k);
+  });
+  renderTiles();
+}).catch(() => {});
 
 // GitHub Pages로 올렸을 때만 오프라인 설치(PWA)
 if ('serviceWorker' in navigator && document.querySelector('link[rel="manifest"]')) {
   try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* 무시 */ }
 }
 
-window.FairyCore = { SITS, LINES, hasBatchim, fill, pitchShift, trimSilence, debug, state: S, clipKeys };
+window.FairyCore = { SITS, LINES, hasBatchim, fill, pitchShift, trimSilence, debug, state: S, clipKeys, fairyImgs };
 })();
 </script>

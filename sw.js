@@ -1,6 +1,6 @@
 // 앱 파일을 기기에 보관해 인터넷 없이도 열리게 합니다. 앱을 고치면 VERSION을 올려 주세요.
 // 화면(HTML)은 인터넷이 되면 항상 새 버전을 받고, 안 되면 보관한 것을 씁니다.
-const VERSION = 'fairy-praise-v6';
+const VERSION = 'fairy-praise-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
