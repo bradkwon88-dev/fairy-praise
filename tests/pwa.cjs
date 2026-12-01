@@ -91,6 +91,25 @@ const fakePrompt = () => {
   check('아이폰 화면 가로 넘침 없음', ow <= 0, ow);
   await ios.close();
 
+  // 4-2. 안드로이드: 설치 신호가 없을 때 브라우저별 메뉴 안내, 신호가 오면 버튼
+  const samsungUA = 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36';
+  for (const [label, opts, expect] of [
+    ['삼성 인터넷', { ...devices['Galaxy S9+'], userAgent: samsungUA }, '현재 페이지 추가'],
+    ['안드로이드 크롬', { ...devices['Pixel 7'] }, '앱 설치']
+  ]) {
+    const c = await browser.newContext(opts);
+    const ap = await c.newPage();
+    await ap.goto(base);
+    await ap.waitForFunction(() => window.FairyCore);
+    await ap.waitForTimeout(4000);
+    const t = await ap.locator('#install-hint').innerText().catch(() => '');
+    check(label + ': 메뉴로 설치하는 방법 안내', (await ap.locator('#install-hint').isVisible()) && t.includes(expect), t.replace(/\n/g, ' / '));
+    if (process.argv[2] && label === '삼성 인터넷') await ap.screenshot({ path: path.join(process.argv[2], 'pwa-samsung.png') });
+    await ap.evaluate(fakePrompt);
+    check(label + ': 설치 신호가 오면 버튼으로 바뀜', await ap.locator('#install-btn').isVisible());
+    await c.close();
+  }
+
   // 5. 파일 하나 버전에는 설치 안내가 없음
   const one = await browser.newPage();
   await one.goto(base + 'dist/fairy-praise.html');
